@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>점심 배달 정산기</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --line:#e7e9ee; --ink:#1f2430; --sub:#7b8190;
+    --accent:#3b82f6; --accent-soft:#eaf1ff; --pos:#e8f7ee; --pos-ink:#127a3b;
+    --danger:#ef4444; --warn:#fff7e6; --warn-ink:#a35b00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;padding:20px 14px 60px}
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:-.3px}
+  .desc{color:var(--sub);font-size:13px;margin:0 0 18px;line-height:1.6}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .settings{display:flex;gap:12px;flex-wrap:wrap}
+  .field{flex:1;min-width:140px}
+  label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;font-weight:600}
+  input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;
+    background:#fff;color:var(--ink);outline:none;transition:.15s}
+  input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:11px;color:var(--sub);text-align:right;padding:6px 8px;font-weight:600;white-space:nowrap}
+  th.l,td.l{text-align:left}
+  td{padding:6px 8px;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+  .row-input{border:none;background:#f7f8fa;padding:9px 10px}
+  .row-input:focus{background:#fff}
+  .name-input{font-weight:600}
+  .pay{font-weight:700;color:var(--accent)}
+  .muted{color:var(--sub);font-size:12px}
+  .del{border:none;background:transparent;color:var(--sub);cursor:pointer;font-size:18px;
+    line-height:1;padding:4px 6px;border-radius:8px}
+  .del:hover{background:#fdecec;color:var(--danger)}
+  .actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  button.btn{border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer}
+  .btn-add{background:var(--accent-soft);color:var(--accent)}
+  .btn-add:hover{background:#dbe7ff}
+  .btn-ghost{background:#f1f2f5;color:var(--ink)}
+  .btn-ghost:hover{background:#e7e9ee}
+  .sum{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .chip{flex:1;min-width:130px;background:#fafbfc;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .chip .k{font-size:12px;color:var(--sub);margin-bottom:4px}
+  .chip .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+  .chip.accent{background:var(--accent-soft);border-color:#cfe0ff}
+  .chip.accent .v{color:var(--accent)}
+  .result-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .result-head h2{font-size:15px;margin:0}
+  .copybtn{font-size:12px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;color:var(--sub)}
+  .copybtn:hover{border-color:var(--accent);color:var(--accent)}
+  .foot{text-align:center;color:var(--sub);font-size:11px;margin-top:18px;line-height:1.7}
+  .tag{display:inline-block;font-size:11px;background:var(--pos);color:var(--pos-ink);padding:2px 7px;border-radius:6px;margin-left:6px}
+  @media(max-width:520px){
+    th.hide,td.hide{display:none}
+    h1{font-size:19px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🍱 점심 배달 정산기</h1>
+  <p class="desc">메뉴값은 <b>8,000원까지 지원</b>, 초과분은 본인 부담. 배달비는 인원수로 <b>N분의 1</b>. 이름과 주문 금액만 넣으면 1인당 낼 돈이 바로 계산됩니다.</p>
+
+  <div class="card">
+    <div class="settings">
+      <div class="field">
+        <label>지원 기준 금액 (원)</label>
+        <input id="threshold" class="num" type="text" inputmode="numeric" value="8,000">
+      </div>
+      <div class="field">
+        <label>총 배달비 (원)</label>
+        <input id="delivery" class="num" type="text" inputmode="numeric" value="3,000">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th class="l">이름</th>
+          <th>주문 금액</th>
+          <th class="hide">초과분</th>
+          <th class="hide">배달비 몫</th>
+          <th>낼 금액</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="actions">
+      <button class="btn btn-add" onclick="addRow()">+ 인원 추가</button>
+      <button class="btn btn-ghost" onclick="resetAll()">초기화</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="result-head">
+      <h2>정산 결과</h2>
+      <button class="copybtn" onclick="copySummary()">결과 복사</button>
+    </div>
+    <div class="sum">
+      <div class="chip"><div class="k">총 주문 금액</div><div class="v" id="totOrder">0원</div></div>
+      <div class="chip"><div class="k">지원 합계</div><div class="v" id="totCovered">0원</div></div>
+      <div class="chip accent"><div class="k">본인 부담 합계</div><div class="v" id="totPay">0원</div></div>
+    </div>
+  </div>
+
+  <p class="foot">입력값은 이 브라우저에만 저장됩니다.<br>각자 낼 금액 = (주문 − 지원기준, 음수면 0) + 배달비 ÷ 인원수</p>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const parseNum = v => parseInt(String(v).replace(/[^0-9]/g,'')) || 0;
+const fmtInput = el => { const c=el.selectionStart; el.value = parseNum(el.value).toLocaleString('ko-KR'); };
+
+let people = [];
+
+function addRow(name='', amount=''){
+  people.push({name, amount});
+  render();
+  // focus the new name input
+  const inputs = document.querySelectorAll('.name-input');
+  if(inputs.length) inputs[inputs.length-1].focus();
+}
+function removeRow(i){ people.splice(i,1); render(); }
+function resetAll(){
+  people = [{name:'',amount:''},{name:'',amount:''},{name:'',amount:''}];
+  $('#delivery').value='3,000'; $('#threshold').value='8,000';
+  save(); render();
+}
+
+function compute(){
+  const threshold = parseNum($('#threshold').value);
+  const delivery = parseNum($('#delivery').value);
+  // delivery split only among people who actually ordered
+  const orderers = people.filter(p=>parseNum(p.amount)>0).length;
+  const n = orderers || 1;
+  const base = Math.floor(delivery/n);
+  const rem = delivery - base*n;   // distribute remainder won to first orderers
+  let ordIdx = 0;
+  return people.map((p)=>{
+    const amount = parseNum(p.amount);
+    const ordered = amount>0;
+    const excess = Math.max(0, amount - threshold);
+    const covered = Math.min(amount, threshold);
+    let share = 0;
+    if(ordered && orderers>0){
+      share = base + (ordIdx < rem ? 1 : 0);
+      ordIdx++;
+    }
+    const pay = excess + share;
+    return {amount, excess, covered, share, pay};
+  });
+}
+
+function render(){
+  const tbody = $('#rows');
+  tbody.innerHTML='';
+  const res = compute();
+  people.forEach((p,i)=>{
+    const r = res[i];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="l"><input class="row-input name-input" placeholder="이름" value="${p.name.replace(/"/g,'&quot;')}" oninput="people[${i}].name=this.value;save()"></td>
+      <td><input class="row-input num" inputmode="numeric" placeholder="0" value="${p.amount? parseNum(p.amount).toLocaleString('ko-KR'):''}"
+            oninput="people[${i}].amount=this.value"
+            onblur="this.value=this.value?parseNum(this.value).toLocaleString('ko-KR'):'';people[${i}].amount=this.value;save();render()"></td>
+      <td class="hide muted">${r.excess?won(r.excess):'-'}</td>
+      <td class="hide muted">${r.share?won(r.share):'-'}</td>
+      <td class="pay">${r.amount?won(r.pay):'-'}</td>
+      <td><button class="del" onclick="removeRow(${i})" title="삭제">×</button></td>`;
+    tbody.appendChild(tr);
+  });
+  const totOrder = res.reduce((s,r)=>s+r.amount,0);
+  const totPay = res.reduce((s,r)=>s+r.pay,0);
+  const totCovered = res.reduce((s,r)=>s+r.covered,0);
+  $('#totOrder').textContent = won(totOrder);
+  $('#totPay').textContent = won(totPay);
+  $('#totCovered').textContent = won(totCovered);
+}
+
+function copySummary(){
+  const res = compute();
+  const lines = people.map((p,i)=> `${p.name||('인원'+(i+1))}: ${won(res[i].pay)}`);
+  const totPay = res.reduce((s,r)=>s+r.pay,0);
+  const txt = `[점심 배달 정산]\n`+lines.join('\n')+`\n본인 부담 합계: ${won(totPay)}`;
+  navigator.clipboard.writeText(txt).then(()=>{
+    const b=event.target; const t=b.textContent; b.textContent='복사됨 ✓';
+    setTimeout(()=>b.textContent=t,1500);
+  });
+}
+
+function save(){
+  try{ localStorage.setItem('lunchSplit', JSON.stringify({
+    people, delivery:$('#delivery').value, threshold:$('#threshold').value
+  })); }catch(e){}
+}
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem('lunchSplit'));
+    if(d){ people=d.people||[]; if(d.delivery)$('#delivery').value=d.delivery; if(d.threshold)$('#threshold').value=d.threshold; }
+  }catch(e){}
+  if(!people.length) people=[{name:'',amount:''},{name:'',amount:''},{name:'',amount:''}];
+}
+
+['delivery','threshold'].forEach(id=>{
+  const el=$('#'+id);
+  el.addEventListener('input', ()=>{ fmtInput(el); render(); save(); });
+});
+
+load(); render();
+</script>
+</body>
+</html>
